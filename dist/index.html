@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D MOBA Sandbox Engine</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-glass: rgba(10, 15, 26, 0.75);
+            --bg-glass-hover: rgba(16, 24, 48, 0.85);
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(0, 238, 255, 0.25);
+            --neon-blue: #00eeff;
+            --neon-green: #39ff14;
+            --neon-red: #ff3131;
+            --neon-gold: #ffd700;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020617;
+            font-family: 'Inter', sans-serif;
+            color: var(--text-primary);
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* UI Overlay Layer */
+        #uiLayer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #heroSwitcher,
+        #bottomHud,
+        #shopPanel.visible,
+        #shopPanel.visible *,
+        #heroSwitcher *,
+        #bottomHud *,
+        #inventoryHud,
+        #inventoryHud *,
+        #skillsHud .skill-upgrade-btn,
+        #skillsHud .skill-upgrade-wrap,
+        #musicControl,
+        #musicControl * {
+            pointer-events: auto;
+        }
+
+        /* 3D Projected HP Bars — purely visual, must NOT block map clicks */
+        #hpBarsContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .billboard-hp-bar {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            width: 120px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+            transition: opacity 0.1s ease;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+
+        .billboard-hp-bar.visible {
+            opacity: 1;
+        }
+
+        .hp-label {
+            font-family: 'Outfit', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            text-align: center;
+            text-shadow: 1px 1px 2px #000;
+            letter-spacing: 0.5px;
+        }
+
+        .hp-label.blue-team { color: var(--neon-blue); }
+        .hp-label.red-team { color: var(--neon-red); }
+
+        .hp-progress-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1.5px solid rgba(255, 255, 255, 0.15);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .hp-progress-fill {
+            height: 100%;
+            width: 100%;
+            transition: width 0.1s ease-out;
+        }
+        
+        .blue-team-fill {
+            background: linear-gradient(90deg, #0284c7, var(--neon-blue));
+            box-shadow: 0 0 6px var(--neon-blue);
+        }
+
+        .red-team-fill {
+            background: linear-gradient(90deg, #b91c1c, var(--neon-red));
+            box-shadow: 0 0 6px var(--neon-red);
+        }
+
+        /* Music Control */
+        #musicControl {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 10px 15px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            z-index: 50;
+        }
+
+        .music-toggle-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            text-transform: uppercase;
+        }
+
+        .music-toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: var(--text-primary);
+        }
+
+        .music-toggle-btn.active {
+            background: rgba(0, 238, 255, 0.1);
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+            box-shadow: 0 0 10px rgba(0, 238, 255, 0.25);
+        }
+
+        /* Hero Switcher */
+        #heroSwitcher {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 10px 15px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            z-index: 50;
+        }
+
+        .switcher-label {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 12px;
+            color: var(--neon-blue);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .hero-switch-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .hero-switch-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .hero-switch-btn.active {
+            background: linear-gradient(135deg, #0369a1, #0284c7);
+            color: #fff;
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 10px rgba(0, 238, 255, 0.35);
+        }
+
+        /* Second hero in duo (in roster but not focused) */
+        .hero-switch-btn.in-roster {
+            background: rgba(20, 80, 100, 0.35);
+            color: #93c5fd;
+            border-color: rgba(56, 189, 248, 0.4);
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.15);
+        }
+
+        /* Bottom HUD inside Center Panel */
+        #bottomHud {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .portrait-container {
+            position: relative;
+            width: 60px;
+            height: 60px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0c4a6e, #0284c7);
+            border: 2px solid var(--neon-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: 0 0 10px rgba(0, 238, 255, 0.3);
+        }
+
+        .portrait-text {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 24px;
+            color: #fff;
+        }
+
+        .level-badge {
+            position: absolute;
+            bottom: -5px;
+            right: -5px;
+            background: var(--neon-gold);
+            color: #0f172a;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 11px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #0f172a;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .stats-info {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 180px;
+        }
+
+        .hud-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.5px;
+        }
+
+        .resource-bar {
+            width: 100%;
+            height: 12px;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .resource-fill {
+            height: 100%;
+            width: 100%;
+            transition: width 0.15s ease;
+        }
+
+        .hud-hp {
+            background: linear-gradient(90deg, #16a34a, var(--neon-green));
+            box-shadow: 0 0 6px rgba(57, 255, 20, 0.4);
+        }
+
+        .hud-mp {
+            background: linear-gradient(90deg, #2563eb, #3b82f6);
+            box-shadow: 0 0 6px rgba(59, 130, 246, 0.4);
+        }
+
+        .hud-xp {
+            background: linear-gradient(90deg, #8b5cf6, #a78bfa);
+            box-shadow: 0 0 6px rgba(139, 92, 246, 0.4);
+        }
+
+        .resource-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 8px;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 1px 1px 1px #000;
+        }
+
+        /* Skills HUD indicators inside Center Panel */
+        #skillsHud {
+            display: flex;
+            gap: 10px;
+        }
+
+        .skill-slot {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.7);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .skill-slot:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            background: rgba(15, 23, 42, 0.9);
+        }
+
+        .skill-key {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 9px;
+            font-weight: 800;
+            color: var(--neon-blue);
+        }
+
+        .skill-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 8px;
+            font-weight: 700;
+            text-align: center;
+            color: #fff;
+            line-height: 10px;
+            padding: 0 2px;
+            margin-top: 8px;
+        }
+
+        .skill-cooldown-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 14px;
+            color: #fff;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s;
+        }
+
+        .skill-cooldown-overlay.active {
+            opacity: 1;
+        }
+
+        /* Skill locked overlay */
+        .skill-locked-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.55);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        .skill-locked-overlay.hidden { opacity: 0; }
+
+        /* Skill level pips */
+        .skill-pips {
+            position: absolute;
+            bottom: 2px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 2px;
+        }
+        .skill-pip {
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.25);
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+        .skill-pip.filled {
+            background: var(--neon-gold);
+            box-shadow: 0 0 4px var(--neon-gold);
+        }
+
+        /* Skill upgrade wrap */
+        .skill-upgrade-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        /* Upgrade + button */
+        .skill-upgrade-btn {
+            width: 22px; height: 22px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            border: 2px solid #ffd700;
+            color: #000;
+            font-size: 14px;
+            font-weight: 900;
+            line-height: 1;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 8px #ffd700, 0 0 16px rgba(255,215,0,0.4);
+            transition: transform 0.15s, box-shadow 0.15s;
+            pointer-events: auto;
+            animation: btnPulse 0.8s ease-in-out infinite alternate;
+        }
+        .skill-upgrade-btn:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 14px #ffd700;
+        }
+        .skill-upgrade-btn.visible { display: flex; }
+        @keyframes btnPulse {
+            from { box-shadow: 0 0 6px #ffd700; }
+            to   { box-shadow: 0 0 16px #ffd700, 0 0 28px rgba(255,215,0,0.5); }
+        }
+
+        /* Inventory HUD inside Center Panel */
+        #inventoryHud {
+            display: flex;
+            gap: 8px;
+        }
+
+        .inventory-slot {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.7);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .inventory-slot:hover {
+            border-color: var(--neon-gold);
+            background: rgba(15, 23, 42, 0.9);
+            box-shadow: 0 0 8px rgba(255, 215, 0, 0.2);
+        }
+
+        .inventory-key {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 9px;
+            font-weight: 800;
+            color: var(--neon-gold);
+        }
+
+        .inventory-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 8px;
+            font-weight: 700;
+            text-align: center;
+            color: #fff;
+            line-height: 10px;
+            padding: 0 2px;
+            margin-top: 8px;
+            word-break: break-word;
+        }
+
+        .inventory-active-indicator {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--neon-green);
+            box-shadow: 0 0 4px var(--neon-green);
+        }
+
+        /* MOBA Announcer Styles */
+        #mobaAnnouncer {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 150;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            font-family: 'Outfit', sans-serif;
+            width: 100%;
+        }
+
+        .moba-toast {
+            background: linear-gradient(180deg, rgba(20, 30, 50, 0.92) 0%, rgba(10, 15, 25, 0.96) 100%);
+            border: 2px solid var(--neon-gold);
+            box-shadow: 0 0 25px rgba(255, 215, 0, 0.25), inset 0 0 10px rgba(255, 215, 0, 0.1);
+            color: #fff;
+            padding: 16px 40px;
+            border-radius: 12px;
+            font-size: 24px;
+            font-weight: 800;
+            text-align: center;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 10px rgba(255, 215, 0, 0.4);
+            transform: scale(0.7);
+            opacity: 0;
+            animation: mobaToastAnim 3.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            pointer-events: none;
+        }
+
+        .moba-toast.kill-player {
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 25px rgba(0, 238, 255, 0.3), inset 0 0 10px rgba(0, 238, 255, 0.1);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 10px rgba(0, 238, 255, 0.4);
+        }
+
+        .moba-toast.kill-enemy {
+            border-color: var(--neon-red);
+            box-shadow: 0 0 25px rgba(255, 49, 49, 0.3), inset 0 0 10px rgba(255, 49, 49, 0.1);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 10px rgba(255, 49, 49, 0.4);
+        }
+
+        .moba-toast.kill-blue {
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 25px rgba(0, 238, 255, 0.3), inset 0 0 10px rgba(0, 238, 255, 0.1);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 10px rgba(0, 238, 255, 0.4);
+        }
+
+        .moba-toast.kill-red {
+            border-color: var(--neon-red);
+            box-shadow: 0 0 25px rgba(255, 49, 49, 0.3), inset 0 0 10px rgba(255, 49, 49, 0.1);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 10px rgba(255, 49, 49, 0.4);
+        }
+
+        .moba-toast-sub {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            letter-spacing: 1px;
+            text-shadow: none;
+            text-transform: none;
+        }
+
+        @keyframes mobaToastAnim {
+            0% { transform: scale(0.5); opacity: 0; }
+            8% { transform: scale(1.1); opacity: 1; }
+            12% { transform: scale(1.0); opacity: 1; }
+            88% { transform: scale(1.0); opacity: 1; }
+            100% { transform: scale(0.9) translateY(-15px); opacity: 0; }
+        }
+
+        /* Floating Damage Text Styles */
+        .damage-text {
+            position: absolute;
+            font-family: 'Outfit', sans-serif;
+            font-size: 20px;
+            font-weight: 900;
+            color: #fca5a5; /* Light red */
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 6px rgba(239, 68, 68, 0.4);
+            transform: translate(-50%, -50%);
+            animation: damageFloat 0.8s ease-out forwards;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .damage-text.critical {
+            color: #f59e0b; /* Golden Yellow */
+            font-size: 28px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 10px rgba(245, 158, 11, 0.6);
+            z-index: 110;
+        }
+
+        .damage-text.gold {
+            color: #fbbf24; /* Amber/Yellow */
+            font-size: 22px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 8px rgba(251, 191, 36, 0.5);
+            z-index: 105;
+        }
+
+        .damage-text.xp {
+            color: #38bdf8; /* Sky blue/XP cyan */
+            font-size: 20px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 8px rgba(56, 189, 248, 0.5);
+            z-index: 105;
+        }
+
+        @keyframes damageFloat {
+            0% {
+                transform: translate(-50%, -50%) scale(0.6);
+                opacity: 0;
+            }
+            15% {
+                transform: translate(-50%, -100%) scale(1.2);
+                opacity: 1;
+            }
+            30% {
+                transform: translate(-50%, -120%) scale(1.0);
+            }
+            100% {
+                transform: translate(-50%, -200%) scale(0.8);
+                opacity: 0;
+            }
+        }
+
+        /* Gold and Shop Hotkey */
+        .progression-info {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 2px;
+        }
+
+        .gold-display {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--neon-gold);
+            text-shadow: 0 0 8px rgba(255, 215, 0, 0.3);
+        }
+
+        .shop-hotkey-hint {
+            font-size: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: var(--text-secondary);
+        }
+
+        .shop-hotkey-hint span {
+            color: #fff;
+            font-weight: 700;
+        }
+
+        /* Shop Panel */
+        #shopPanel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.95);
+            width: 480px;
+            background: var(--bg-glass);
+            border: 1px solid var(--border-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 40px rgba(0, 238, 255, 0.1);
+            padding: 24px;
+            z-index: 100;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            opacity: 0;
+            pointer-events: none;
+            visibility: hidden;
+        }
+
+        #shopPanel.visible {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+            pointer-events: auto;
+            visibility: visible;
+        }
+
+        .shop-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .shop-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: 0.5px;
+        }
+
+        .shop-close-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 20px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .shop-close-btn:hover {
+            color: #fff;
+        }
+
+        .item-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        /* Custom scrollbar for shop */
+        .item-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+        .item-grid::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.02);
+        }
+        .item-grid::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+        }
+
+        .item-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 12px 16px;
+            border-radius: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .item-card:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(0, 238, 255, 0.3);
+            transform: translateX(4px);
+        }
+
+        .item-details {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .item-name {
+            font-weight: 600;
+            font-size: 14px;
+            color: #fff;
+        }
+
+        .item-desc {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .item-buy-action {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .item-price {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--neon-gold);
+        }
+
+        .buy-btn {
+            background: linear-gradient(135deg, #0369a1, #0284c7);
+            border: none;
+            color: #fff;
+            font-weight: 700;
+            font-size: 12px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+        }
+
+        .buy-btn:hover {
+            background: linear-gradient(135deg, #0284c7, #0ea5e9);
+            box-shadow: 0 4px 16px rgba(2, 132, 199, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .buy-btn:active {
+            transform: translateY(1px);
+        }
+
+        .buy-btn:disabled {
+            background: rgba(255,255,255,0.05);
+            color: rgba(255,255,255,0.25);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* Top-Right HUD Announcements */
+        #topAnnouncements {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            pointer-events: none;
+            text-align: right;
+            font-family: 'Outfit', sans-serif;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+        }
+
+        .announcement {
+            background: rgba(10, 15, 30, 0.85);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 10px rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            animation: slideInRightFade 3.5s forwards;
+            margin-bottom: 0;
+        }
+
+        @keyframes slideInRightFade {
+            0% { transform: translateX(40px); opacity: 0; }
+            8% { transform: translateX(0); opacity: 1; }
+            92% { transform: translateX(0); opacity: 1; }
+            100% { transform: translateX(20px); opacity: 0; }
+        }
+
+        /* Floating Damage Numbers */
+        .damage-text {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            color: #ff3131;
+            font-family: 'Outfit', sans-serif;
+            font-size: 22px;
+            font-weight: 900;
+            text-shadow: 0px 0px 4px #000, 0px 0px 8px rgba(255, 49, 49, 0.6);
+            pointer-events: none;
+            animation: floatUpFade 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            z-index: 100;
+        }
+
+        @keyframes floatUpFade {
+            0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
+            20% { transform: translate(-50%, -40px) scale(1.3); opacity: 1; }
+            80% { transform: translate(-50%, -70px) scale(1.0); opacity: 1; }
+            100% { transform: translate(-50%, -100px) scale(0.8); opacity: 0; }
+        }
+
+        /* Custom Cursors */
+        body.cursor-move {
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><polygon points='0,0 16,8 8,10 10,18' fill='%2300eeff' stroke='%230b0f19' stroke-width='1.5'/></svg>"), auto !important;
+        }
+        body.cursor-attack {
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M2 22 L8 16 L22 2 L20 0 L0 20 Z' fill='%23ef4444' stroke='%230b0f19' stroke-width='1.5'/><rect x='0' y='21' width='3' height='3' fill='%23ffffff'/></svg>") 0 22, auto !important;
+        }
+        #uiLayer {
+            cursor: inherit;
+        }
+        button, select, input, a, span.clickable, .hero-switch-btn, .buy-btn, #shopCloseBtn, #hudRightStats {
+            cursor: pointer !important;
+        }
+
+        /* Unified Center HUD Control */
+        #hudCenterControl {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 25px;
+            background: linear-gradient(180deg, rgba(20, 30, 50, 0.85) 0%, rgba(10, 15, 25, 0.95) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 10px 24px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            z-index: 100;
+        }
+
+        /* Right Stats Panel */
+        #hudRightStats {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 180px;
+            height: 90px;
+            background: linear-gradient(180deg, rgba(20, 30, 50, 0.85) 0%, rgba(10, 15, 25, 0.95) 100%);
+            border: 2px solid var(--neon-gold);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.15);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            font-family: 'Outfit', sans-serif;
+            color: #fff;
+            z-index: 100;
+            transition: all 0.2s ease-in-out;
+            pointer-events: auto;
+        }
+        #hudRightStats:hover {
+            border-color: #f59e0b;
+            box-shadow: 0 0 25px rgba(255, 215, 0, 0.3);
+            transform: translateY(-2px);
+        }
+        .gold-display-main {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--neon-gold);
+            text-shadow: 0 0 5px rgba(255, 215, 0, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .kda-display-main {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+        }
+        .shop-hint-main {
+            font-size: 9px;
+            color: var(--text-muted);
+            opacity: 0.7;
+        }
+
+        /* Mini-map UI */
+        #minimapContainer {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 180px;
+            height: 180px;
+            border: 3px solid rgba(255, 215, 0, 0.45);
+            border-radius: 12px;
+            overflow: hidden;
+            background-color: #0b0f19;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), inset 0 0 10px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+        }
+        #minimapCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        #minimapOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* Shop Tabs & Hover Tooltip */
+        .shop-tabs {
+            display: flex;
+            gap: 8px;
+            margin: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 10px;
+        }
+        .shop-tab-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            font-size: 11px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .shop-tab-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+        .shop-tab-btn.active {
+            background: var(--neon-gold);
+            border-color: var(--neon-gold);
+            color: #0b0f19;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+        .shop-tooltip {
+            position: fixed;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1.5px solid var(--neon-gold);
+            border-radius: 8px;
+            padding: 12px;
+            max-width: 250px;
+            color: #fff;
+            font-family: 'Outfit', sans-serif;
+            font-size: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+            pointer-events: none;
+            z-index: 9999;
+            display: none;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .tooltip-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--neon-gold);
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .tooltip-cost {
+            color: #10b981;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .tooltip-desc {
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        /* ── Respawn countdown overlay ─────────────────────────────────── */
+        #respawnOverlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(5, 7, 15, 0.88);
+            border: 2px solid #ef4444;
+            border-radius: 18px;
+            padding: 28px 48px;
+            text-align: center;
+            font-family: 'Outfit', sans-serif;
+            color: #fff;
+            z-index: 200;
+            display: none;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 0 40px rgba(239, 68, 68, 0.35);
+            animation: respawnPulse 1.8s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes respawnPulse {
+            0%, 100% { box-shadow: 0 0 30px rgba(239,68,68,0.3); }
+            50%       { box-shadow: 0 0 55px rgba(239,68,68,0.6); }
+        }
+        #respawnOverlay.active { display: block; }
+        .respawn-skull { font-size: 40px; margin-bottom: 8px; }
+        .respawn-label {
+            font-size: 13px;
+            color: #fca5a5;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .respawn-hero-name {
+            font-size: 18px;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 10px;
+        }
+        .respawn-timer {
+            font-size: 52px;
+            font-weight: 900;
+            color: #ef4444;
+            line-height: 1;
+            text-shadow: 0 0 20px rgba(239,68,68,0.7);
+        }
+        .respawn-returning { font-size: 12px; color: #94a3b8; margin-top: 8px; }
+
+        /* Character Selection Overlay */
+        #charSelectOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at 30% 30%, rgba(30, 41, 59, 0.97) 0%, rgba(5, 7, 15, 0.99) 100%);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            overflow-y: auto;
+            padding: 40px 0;
+            z-index: 10000;
+            font-family: 'Outfit', sans-serif;
+            color: #fff;
+            transition: opacity 0.5s ease;
+        }
+        .char-select-container {
+            text-align: center;
+            max-width: 1200px;
+            width: 95%;
+            margin: auto; /* keep it centered horizontally/vertically when content fits */
+        }
+        /* Slot indicator bar */
+        .char-select-slots {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 30px;
+        }
+        .slot-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255,255,255,0.04);
+            border: 1.5px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 10px 24px;
+            min-width: 200px;
+            transition: all 0.3s;
+        }
+        .slot-indicator.filled {
+            background: rgba(0, 238, 255, 0.08);
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 12px rgba(0,238,255,0.2);
+        }
+        .slot-indicator.filled-2 {
+            background: rgba(251, 191, 36, 0.08);
+            border-color: var(--neon-gold);
+            box-shadow: 0 0 12px rgba(255,215,0,0.2);
+        }
+        .slot-num {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            white-space: nowrap;
+        }
+        .slot-name {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-secondary);
+        }
+        .slot-indicator.filled .slot-name { color: var(--neon-blue); }
+        .slot-indicator.filled-2 .slot-name { color: var(--neon-gold); }
+        /* Start button */
+        #charSelectStart {
+            margin-top: 30px;
+            background: var(--neon-gold);
+            color: #0b0f19;
+            border: none;
+            padding: 16px 56px;
+            border-radius: 10px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 17px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            opacity: 0.3;
+            pointer-events: none;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(255,215,0,0.2);
+        }
+        #charSelectStart.ready {
+            opacity: 1;
+            pointer-events: auto;
+            box-shadow: 0 0 30px rgba(255,215,0,0.5);
+            animation: pulseGold 1.6s ease-in-out infinite;
+        }
+        @keyframes pulseGold {
+            0%,100% { box-shadow: 0 0 25px rgba(255,215,0,0.4); transform: scale(1); }
+            50%      { box-shadow: 0 0 45px rgba(255,215,0,0.7); transform: scale(1.02); }
+        }
+        .char-select-title {
+            font-size: 42px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            color: var(--neon-gold);
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .char-select-subtitle {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+        }
+        .hero-cards {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+        .hero-card-select {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 24px;
+            width: 280px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+        }
+        .hero-card-select:hover {
+            transform: translateY(-8px);
+            border-color: var(--neon-gold);
+            box-shadow: 0 15px 40px rgba(255, 215, 0, 0.15);
+        }
+        .hero-card-select::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+        }
+        .hero-card-select[data-hero="garen"]::before { background: #eab308; }
+        .hero-card-select[data-hero="ashe"]::before { background: #22d3ee; }
+        .hero-card-select[data-hero="yasuo"]::before { background: #60a5fa; }
+        .hero-card-select[data-hero="goku"]::before { background: #ea580c; }
+        .hero-card-select[data-hero="sontung"]::before { background: #ec4899; }
+        .hero-card-select[data-hero="ronaldo"]::before { background: #dc2626; }
+
+        .hero-card-header {
+            font-size: 22px;
+            font-weight: 800;
+            margin-bottom: 4px;
+            letter-spacing: 1px;
+        }
+        .hero-card-role {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 16px;
+            letter-spacing: 1px;
+        }
+        .hero-card-stats {
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+        }
+        .hero-card-stats div {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .hero-card-stats div:last-child { margin-bottom: 0; }
+        .hero-card-stats span:first-child { color: var(--text-secondary); }
+        .hero-card-stats span:last-child { font-weight: 700; }
+
+        .hero-card-skills {
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+            flex-grow: 1;
+        }
+        .hero-card-skills strong {
+            display: block;
+            margin-bottom: 6px;
+            color: #fff;
+        }
+        .hero-card-skills ul {
+            padding-left: 16px;
+            margin: 0;
+        }
+        .hero-card-skills li {
+            margin-bottom: 8px;
+        }
+        .select-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: var(--text-secondary);
+            padding: 11px;
+            border-radius: 8px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 48%;
+        }
+        .select-btn.slot1-btn {
+            border-color: rgba(0,238,255,0.35);
+            color: var(--neon-blue);
+        }
+        .select-btn.slot2-btn {
+            border-color: rgba(255,215,0,0.35);
+            color: var(--neon-gold);
+        }
+        .select-btn.selected-slot1 {
+            background: rgba(0,238,255,0.18);
+            border-color: var(--neon-blue);
+            color: #fff;
+            box-shadow: 0 0 12px rgba(0,238,255,0.3);
+        }
+        .select-btn.selected-slot2 {
+            background: rgba(255,215,0,0.18);
+            border-color: var(--neon-gold);
+            color: #fff;
+            box-shadow: 0 0 12px rgba(255,215,0,0.3);
+        }
+        .hero-card-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .hero-card-select.selected-1 { border-color: var(--neon-blue); box-shadow: 0 0 25px rgba(0,238,255,0.25); }
+        .hero-card-select.selected-2 { border-color: var(--neon-gold); box-shadow: 0 0 25px rgba(255,215,0,0.25); }
+
+        /* Game End Overlay */
+        #gameEndOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(5, 7, 15, 0.95);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10001;
+            font-family: 'Outfit', sans-serif;
+            color: #fff;
+            display: none; /* Show dynamically */
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        .game-end-container {
+            text-align: center;
+            background: linear-gradient(180deg, rgba(20, 30, 50, 0.85) 0%, rgba(10, 15, 25, 0.95) 100%);
+            border: 2px solid var(--neon-gold);
+            border-radius: 20px;
+            padding: 40px 60px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(255, 215, 0, 0.2);
+            max-width: 500px;
+            width: 90%;
+        }
+        .victory-title {
+            font-size: 56px;
+            font-weight: 900;
+            color: var(--neon-gold);
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+            margin: 0;
+            letter-spacing: 6px;
+        }
+        .defeat-title {
+            font-size: 56px;
+            font-weight: 900;
+            color: #ef4444;
+            text-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
+            margin: 0;
+            letter-spacing: 6px;
+        }
+        .game-end-subtitle {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-top: 10px;
+            margin-bottom: 30px;
+        }
+        .game-end-stats {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            font-size: 16px;
+            line-height: 2;
+        }
+        .restart-btn {
+            background: var(--neon-gold);
+            color: #0b0f19;
+            border: none;
+            padding: 14px 40px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+            transition: all 0.2s;
+        }
+        .restart-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
+        }
+    </style>
+  <script type="module" crossorigin src="/assets/index-CO010ZqU.js"></script>
+</head>
+<body>
+    <!-- Character Selection Overlay -->
+    <div id="charSelectOverlay">
+        <div class="char-select-container">
+            <h1 class="char-select-title">CHOOSE YOUR HEROES</h1>
+            <p class="char-select-subtitle">Chọn 2 tướng để điều khiển trong trận đấu (Tab để đổi)</p>
+
+            <!-- Slot indicators -->
+            <div class="char-select-slots">
+                <div class="slot-indicator" id="slotIndicator1">
+                    <span class="slot-num">Slot 1 🔵</span>
+                    <span class="slot-name" id="slotName1">Chưa chọn</span>
+                </div>
+                <div class="slot-indicator" id="slotIndicator2">
+                    <span class="slot-num">Slot 2 🟡</span>
+                    <span class="slot-name" id="slotName2">Chưa chọn</span>
+                </div>
+            </div>
+
+            <div class="hero-cards">
+                <!-- Garen Card -->
+                <div class="hero-card-select" data-hero="garen">
+                    <div class="hero-card-header">🛡️ GAREN</div>
+                    <div class="hero-card-role">Vanguard / Tank</div>
+                    <div class="hero-card-stats">
+                        <div><span>Máu:</span> <span>620</span></div>
+                        <div><span>AD:</span> <span>66</span></div>
+                        <div><span>Tầm đánh:</span> <span>Cận chiến</span></div>
+                    </div>
+                    <div class="hero-card-skills">
+                        <strong>Kỹ năng:</strong>
+                        <ul>
+                            <li><strong>Q - Decisive Strike:</strong> Tăng tốc chạy, câm lặng mục tiêu</li>
+                            <li><strong>E - Judgment:</strong> Xoay kiếm gây sát thương vật lý AOE</li>
+                        </ul>
+                    </div>
+                    <div class="hero-card-actions">
+                        <button class="select-btn slot1-btn" data-slot="1" data-hero="garen">🔵 Slot 1</button>
+                        <button class="select-btn slot2-btn" data-slot="2" data-hero="garen">🟡 Slot 2</button>
+                    </div>
+                </div>
+
+                <!-- Ashe Card -->
+                <div class="hero-card-select" data-hero="ashe">
+                    <div class="hero-card-header">🏹 ASHE</div>
+                    <div class="hero-card-role">Marksman / ADC</div>
+                    <div class="hero-card-stats">
+                        <div><span>Máu:</span> <span>540</span></div>
+                        <div><span>AD:</span> <span>59</span></div>
+                        <div><span>Tầm đánh:</span> <span>Xa (Tầm 12)</span></div>
+                    </div>
+                    <div class="hero-card-skills">
+                        <strong>Kỹ năng:</strong>
+                        <ul>
+                            <li><strong>W - Volley:</strong> Bắn 7 mũi tên băng gây sát thương</li>
+                            <li><strong>R - Enchanted Arrow:</strong> Đại băng tiễn làm choáng diện rộng</li>
+                        </ul>
+                    </div>
+                    <div class="hero-card-actions">
+                        <button class="select-btn slot1-btn" data-slot="1" data-hero="ashe">🔵 Slot 1</button>
+                        <button class="select-btn slot2-btn" data-slot="2" data-hero="ashe">🟡 Slot 2</button>
+                    </div>
+                </div>
+
+                <!-- Yasuo Card -->
+                <div class="hero-card-select" data-hero="yasuo">
+                    <div class="hero-card-header">🗡️ YASUO</div>
+                    <div class="hero-card-role">Skirmisher / Carry</div>
+                    <div class="hero-card-stats">
+                        <div><span>Máu:</span> <span>570</span></div>
+                        <div><span>AD:</span> <span>62</span></div>
+                        <div><span>Tầm đánh:</span> <span>Cận chiến</span></div>
+                    </div>
+                    <div class="hero-card-skills">
+                        <strong>Kỹ năng:</strong>
+                        <ul>
+                            <li><strong>Q - Steel Tempest:</strong> Đâm kiếm tích lốc, Q3 hất tung</li>
+                            <li><strong>E - Sweeping Blade:</strong> Lướt lướt lướt ảo diệu</li>
+                        </ul>
+                    </div>
+                    <div class="hero-card-actions">
+                        <button class="select-btn slot1-btn" data-slot="1" data-hero="yasuo">🔵 Slot 1</button>
+                        <button class="select-btn slot2-btn" data-slot="2" data-hero="yasuo">🟡 Slot 2</button>
+                    </div>
+                </div>
+
+                <!-- Goku Card -->
+                <div class="hero-card-select" data-hero="goku">
+                    <div class="hero-card-header">🌀 GOKU</div>
+                    <div class="hero-card-role">Fighter / Saiyan</div>
+                    <div class="hero-card-stats">
+                        <div><span>Máu:</span> <span>630</span></div>
+                        <div><span>AD:</span> <span>68</span></div>
+                        <div><span>Tầm đánh:</span> <span>Cận chiến</span></div>
+                    </div>
+                    <div class="hero-card-skills">
+                        <strong>Kỹ năng:</strong>
+                        <ul>
+                            <li><strong>Q - Kamehameha:</strong> Gồng năng lượng bắn sóng Kame cực mạnh</li>
+                            <li><strong>R - Quả Cầu Khinh Khi:</strong> Tích tụ tinh cầu khổng lồ ném gây nổ lớn</li>
+                        </ul>
+                    </div>
+                    <div class="hero-card-actions">
+                        <button class="select-btn slot1-btn" data-slot="1" data-hero="goku">🔵 Slot 1</button>
+                        <button class="select-btn slot2-btn" data-slot="2" data-hero="goku">🟡 Slot 2</button>
+                    </div>
+                </div>
+
+                <!-- Son Tung Card -->
+                <div class="hero-card-select" data-hero="sontung">
+                    <div class="hero-card-header">🎤 SƠN TÙNG M-TP</div>
+                    <div class="hero-card-role">Mage / Cyber Idol</div>
+                    <div class="hero-card-stats">
+                        <div><span>Máu:</span> <span>550</span></div>
+                        <div><span>AD:</span> <span>55</span></div>
+                        <div><span>Tầm đánh:</span> <span>Xa (Tầm 5.5)</span></div>
+                    </div>
+                    <div class="hero-card-skills">
+                        <strong>Kỹ năng:</strong>
+                        <ul>
+                            <li><strong>Q - Cơn Mưa Ngang Qua:</strong> Trút mưa giai điệu gây sát thương & làm chậm</li>
+                            <li><strong>E - Lạc Trôi:</strong> Lướt để lại ảo ảnh phát nổ gây câm lặng</li>
+                        </ul>
+                    </div>
+                    <div class="hero-card-actions">
+                        <button class="select-btn slot1-btn" data-slot="1" data-hero="sontung">🔵 Slot 1</button>
+                        <button class="select-btn slot2-btn" data-slot="2" data-hero="sontung">🟡 Slot 2</button>
+                    </div>
+                </div>
+
+                <!-- Ronaldo Card -->
+                <div class="hero-card-select" data-hero="ronaldo">
+                    <div class="hero-card-header">⚽ RONALDO</div>
+                    <div class="hero-card-role">Striker / Goat</div>
+                    <div class="hero-card-stats">
+                        <div><span>Máu:</span> <span>610</span></div>
+                        <div><span>AD:</span> <span>70</span></div>
+                        <div><span>Tầm đánh:</span> <span>Cận chiến</span></div>
+                    </div>
+                    <div class="hero-card-skills">
+                        <strong>Kỹ năng:</strong>
+                        <ul>
+                            <li><strong>Q - Power Shot:</strong> Sút bóng lửa tốc độ cao nổ sát thương</li>
+                            <li><strong>R - SIUUUU!:</strong> Nhảy cao dậm đất gây chấn động, kích tốc đồng minh</li>
+                        </ul>
+                    </div>
+                    <div class="hero-card-actions">
+                        <button class="select-btn slot1-btn" data-slot="1" data-hero="ronaldo">🔵 Slot 1</button>
+                        <button class="select-btn slot2-btn" data-slot="2" data-hero="ronaldo">🟡 Slot 2</button>
+                    </div>
+                </div>
+            </div>
+
+            <button id="charSelectStart">⚔️ BẮT ĐẦU TRẬN ĐẤU</button>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameEndOverlay">
+        <div class="game-end-container">
+            <h1 id="gameEndTitle" class="victory-title">VICTORY</h1>
+            <p id="gameEndSub" class="game-end-subtitle">Nexus has been destroyed!</p>
+            <div class="game-end-stats">
+                <div id="gameEndKda">KDA: 0/0/0</div>
+                <div id="gameEndGold">Vàng kiếm được: 0g</div>
+            </div>
+            <button id="restartGameBtn" class="restart-btn">Play Again</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="uiLayer">
+        <!-- Floating HP Bars dynamically populated via JS -->
+        <div id="hpBarsContainer"></div>
+
+        <!-- Respawn Countdown Overlay -->
+        <div id="respawnOverlay">
+            <div class="respawn-skull">💀</div>
+            <div class="respawn-label">Đã bị tiêu diệt</div>
+            <div class="respawn-hero-name" id="respawnHeroName">Garen</div>
+            <div class="respawn-timer" id="respawnTimerValue">10</div>
+            <div class="respawn-returning">Đang hồi sinh tại Nexus...</div>
+        </div>
+
+        <!-- Top Right Music Control Panel -->
+        <div id="musicControl">
+            <span class="switcher-label">MUSIC</span>
+            <button id="musicToggleBtn" class="music-toggle-btn active">🎵 ON</button>
+        </div>
+
+        <!-- Top Left Hero Switcher Panel -->
+        <div id="heroSwitcher">
+            <span class="switcher-label">HERO CONTROL <span style="opacity:0.45;font-size:10px;font-weight:400">[Tab to switch]</span></span>
+            <button class="hero-switch-btn active" data-hero="garen">Garen</button>
+            <button class="hero-switch-btn in-roster" data-hero="ashe">Ashe</button>
+            <button class="hero-switch-btn" data-hero="yasuo">Yasuo</button>
+        </div>
+
+        <!-- Mini-map Overlay HUD -->
+        <div id="minimapContainer">
+            <canvas id="minimapCanvas" width="180" height="180"></canvas>
+            <canvas id="minimapOverlay" width="180" height="180"></canvas>
+        </div>
+
+        <!-- Unified Center Control HUD -->
+        <div id="hudCenterControl">
+            <!-- Left Portrait & Status -->
+            <div id="bottomHud">
+                <div class="portrait-container">
+                    <span id="heroPortraitText" class="portrait-text">G</span>
+                    <div id="heroLevel" class="level-badge">1</div>
+                </div>
+
+                <div class="stats-info">
+                    <div id="heroName" class="hud-name">Garen</div>
+                    
+                    <!-- HP Bar -->
+                    <div class="resource-bar">
+                        <div id="hudHpFill" class="resource-fill hud-hp" style="width: 100%;"></div>
+                        <div id="hudHpText" class="resource-text">100 / 100</div>
+                    </div>
+
+                    <!-- MP Bar -->
+                    <div class="resource-bar" style="height: 10px;">
+                        <div id="hudMpFill" class="resource-fill hud-mp" style="width: 100%;"></div>
+                        <div id="hudMpText" class="resource-text">100 / 100</div>
+                    </div>
+
+                    <!-- XP Bar -->
+                    <div class="resource-bar" style="height: 8px; margin-top: 2px;">
+                        <div id="hudXpFill" class="resource-fill hud-xp" style="width: 0%;"></div>
+                        <div id="hudXpText" class="resource-text">0 / 100 XP</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Skills -->
+            <div id="skillsHud">
+                <div class="skill-upgrade-wrap" id="wrapQ">
+                    <button class="skill-upgrade-btn" id="upgQ" title="Upgrade Q">+</button>
+                    <div class="skill-slot" id="skillQ">
+                        <span class="skill-key">Q</span>
+                        <span class="skill-name" id="nameQ">-</span>
+                        <div class="skill-cooldown-overlay" id="cdQ"></div>
+                        <div class="skill-locked-overlay" id="lockQ">🔒</div>
+                        <div class="skill-pips" id="pipsQ"></div>
+                    </div>
+                </div>
+                <div class="skill-upgrade-wrap" id="wrapW">
+                    <button class="skill-upgrade-btn" id="upgW" title="Upgrade W">+</button>
+                    <div class="skill-slot" id="skillW">
+                        <span class="skill-key">W</span>
+                        <span class="skill-name" id="nameW">-</span>
+                        <div class="skill-cooldown-overlay" id="cdW"></div>
+                        <div class="skill-locked-overlay" id="lockW">🔒</div>
+                        <div class="skill-pips" id="pipsW"></div>
+                    </div>
+                </div>
+                <div class="skill-upgrade-wrap" id="wrapE">
+                    <button class="skill-upgrade-btn" id="upgE" title="Upgrade E">+</button>
+                    <div class="skill-slot" id="skillE">
+                        <span class="skill-key">E</span>
+                        <span class="skill-name" id="nameE">-</span>
+                        <div class="skill-cooldown-overlay" id="cdE"></div>
+                        <div class="skill-locked-overlay" id="lockE">🔒</div>
+                        <div class="skill-pips" id="pipsE"></div>
+                    </div>
+                </div>
+                <div class="skill-upgrade-wrap" id="wrapR">
+                    <button class="skill-upgrade-btn" id="upgR" title="Upgrade R (Ult, needs Lv 6)">+</button>
+                    <div class="skill-slot" id="skillR" style="border-color: rgba(139,92,246,0.5);">
+                        <span class="skill-key" style="color: #a78bfa;">R</span>
+                        <span class="skill-name" id="nameR">-</span>
+                        <div class="skill-cooldown-overlay" id="cdR"></div>
+                        <div class="skill-locked-overlay" id="lockR">🔒</div>
+                        <div class="skill-pips" id="pipsR"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summoner Spells HUD -->
+            <div id="spellsHud" style="display: flex; gap: 8px; margin-left: 10px; border-left: 1px solid rgba(255,255,255,0.15); padding-left: 10px;">
+                <div class="skill-slot" id="spellD" style="border-color: #22d3ee; width: 44px; height: 44px;">
+                    <span class="skill-key" style="font-size: 8px; top: 1px; left: 3px;">D</span>
+                    <span class="skill-name" id="nameSpellD" style="font-size: 9px; bottom: 3px;">Flash</span>
+                    <div class="skill-cooldown-overlay" id="cdSpellD"></div>
+                </div>
+                <div class="skill-slot" id="spellF" style="border-color: #10b981; width: 44px; height: 44px;">
+                    <span class="skill-key" style="font-size: 8px; top: 1px; left: 3px;">F</span>
+                    <span class="skill-name" id="nameSpellF" style="font-size: 9px; bottom: 3px;">Heal</span>
+                    <div class="skill-cooldown-overlay" id="cdSpellF"></div>
+                </div>
+            </div>
+
+            <!-- Right Inventory -->
+            <div id="inventoryHud">
+                <div class="inventory-slot" data-slot="0">
+                    <span class="inventory-key">1</span>
+                    <span class="inventory-name">-</span>
+                </div>
+                <div class="inventory-slot" data-slot="1">
+                    <span class="inventory-key">2</span>
+                    <span class="inventory-name">-</span>
+                </div>
+                <div class="inventory-slot" data-slot="2">
+                    <span class="inventory-key">3</span>
+                    <span class="inventory-name">-</span>
+                </div>
+                <div class="inventory-slot" data-slot="3">
+                    <span class="inventory-key">4</span>
+                    <span class="inventory-name">-</span>
+                </div>
+                <div class="inventory-slot" data-slot="4">
+                    <span class="inventory-key">5</span>
+                    <span class="inventory-name">-</span>
+                </div>
+                <div class="inventory-slot" data-slot="5">
+                    <span class="inventory-key">6</span>
+                    <span class="inventory-name">-</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Right Stats Panel -->
+        <div id="hudRightStats">
+            <div class="gold-display-main">
+                <span class="gold-icon">💰</span>
+                <span id="heroGold">500</span>
+            </div>
+            <div class="kda-display-main">
+                KDA: <span id="heroKda">0/0/0</span>
+            </div>
+            <div class="shop-hint-main">Press [B] or click for Shop</div>
+        </div>
+
+        <!-- Center Announcements -->
+        <div id="topAnnouncements"></div>
+        <div id="mobaAnnouncer"></div>
+
+        <!-- Shop Modal Panel -->
+        <div id="shopPanel">
+            <div class="shop-header">
+                <h3 class="shop-title">Item Merchant</h3>
+                <button class="shop-close-btn" id="shopCloseBtn">&times;</button>
+            </div>
+            <!-- Shop Category Tabs -->
+            <div class="shop-tabs">
+                <button class="shop-tab-btn active" data-tab="all">Tất cả</button>
+                <button class="shop-tab-btn" data-tab="damage">Sát thương</button>
+                <button class="shop-tab-btn" data-tab="defense">Phòng thủ</button>
+                <button class="shop-tab-btn" data-tab="boots">Giày</button>
+            </div>
+            
+            <div class="item-grid" id="shopItemGrid">
+                <!-- Shop items loaded via JS -->
+            </div>
+        </div>
+
+        <!-- Tooltip Overlay -->
+        <div id="shopTooltip" class="shop-tooltip"></div>
+    </div>
+
+    <!-- Main Module script -->
+</body>
+</html>

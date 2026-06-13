@@ -1,0 +1,170 @@
+{
+  "garen": {
+    "id": "garen",
+    "name": "Garen",
+    "class": "Garen",
+    "color": "#eab308",
+    "radius": 0.55,
+    "height": 1.8,
+    "statsConfig": {
+      "baseHp": 620,
+      "growthHp": 84,
+      "baseMp": 100,
+      "growthMp": 0,
+      "baseAd": 66,
+      "growthAd": 4.5,
+      "baseArmor": 36,
+      "growthArmor": 3.0,
+      "baseMoveSpeed": 380,
+      "attackRange": 1.25,
+      "attackSpeed": 0.625,
+      "growthAttackSpeed": 0.029
+    },
+    "skills": {
+      "Q": { "name": "Decisive Strike",   "type": "DecisiveStrike",  "cooldown": 8.0,   "manaCost": 0, "range": 0    },
+      "W": { "name": "Courage",            "type": "Courage",          "cooldown": 23.0,  "manaCost": 0, "range": 0    },
+      "E": { "name": "Judgment",           "type": "Judgment",         "cooldown": 9.0,   "manaCost": 0, "range": 0    },
+      "R": { "name": "Demacian Justice",   "type": "DemacianJustice",  "cooldown": 120.0, "manaCost": 0, "range": 20   }
+    }
+  },
+  "ashe": {
+    "id": "ashe",
+    "name": "Ashe",
+    "class": "Ashe",
+    "color": "#22d3ee",
+    "radius": 0.45,
+    "height": 1.7,
+    "statsConfig": {
+      "baseHp": 570,
+      "growthHp": 79,
+      "baseMp": 280,
+      "growthMp": 35,
+      "baseAd": 59,
+      "growthAd": 2.9,
+      "baseArmor": 26,
+      "growthArmor": 2.2,
+      "baseMoveSpeed": 375,
+      "attackRange": 6.0,
+      "attackSpeed": 0.658,
+      "growthAttackSpeed": 0.033
+    },
+    "skills": {
+      "Q": { "name": "Ranger's Focus",          "type": "RangersFocus",     "cooldown": 8.0,   "manaCost": 50,  "range": 0   },
+      "W": { "name": "Volley",                   "type": "Volley",            "cooldown": 14.0,  "manaCost": 50,  "range": 12  },
+      "E": { "name": "Hawkshot",                 "type": "Hawkshot",          "cooldown": 90.0,  "manaCost": 0,   "range": 30  },
+      "R": { "name": "Enchanted Crystal Arrow",  "type": "EnchantedArrow",    "cooldown": 80.0,  "manaCost": 100, "range": 40  }
+    }
+  },
+  "yasuo": {
+    "id": "yasuo",
+    "name": "Yasuo",
+    "class": "Yasuo",
+    "color": "#60a5fa",
+    "radius": 0.5,
+    "height": 1.8,
+    "statsConfig": {
+      "baseHp": 590,
+      "growthHp": 82,
+      "baseMp": 100,
+      "growthMp": 0,
+      "baseAd": 60,
+      "growthAd": 3.2,
+      "baseArmor": 30,
+      "growthArmor": 2.5,
+      "baseMoveSpeed": 385,
+      "attackRange": 1.5,
+      "attackSpeed": 0.697,
+      "growthAttackSpeed": 0.035
+    },
+    "skills": {
+      "Q": { "name": "Steel Tempest",   "type": "SteelTempest",   "cooldown": 5.0,  "manaCost": 0, "range": 4.0  },
+      "W": { "name": "Wind Wall",       "type": "WindWall",        "cooldown": 30.0, "manaCost": 0, "range": 0    },
+      "E": { "name": "Sweeping Blade",  "type": "SweepingBlade",   "cooldown": 0.5,  "manaCost": 0, "range": 5.5  },
+      "R": { "name": "Last Breath",     "type": "LastBreath",      "cooldown": 80.0, "manaCost": 0, "range": 12   }
+    }
+  },
+  "goku": {
+    "id": "goku",
+    "name": "Son Goku",
+    "class": "Goku",
+    "color": "#ea580c",
+    "radius": 0.52,
+    "height": 1.8,
+    "statsConfig": {
+      "baseHp": 630,
+      "growthHp": 90,
+      "baseMp": 150,
+      "growthMp": 10,
+      "baseAd": 68,
+      "growthAd": 5.0,
+      "baseArmor": 38,
+      "growthArmor": 3.2,
+      "baseMoveSpeed": 390,
+      "attackRange": 1.5,
+      "attackSpeed": 0.658,
+      "growthAttackSpeed": 0.03
+    },
+    "skills": {
+      "Q": { "name": "Kamehameha", "type": "Kamehameha", "cooldown": 7.0, "manaCost": 40, "range": 15.0 },
+      "W": { "name": "Dịch chuyển", "type": "InstantTransmission", "cooldown": 12.0, "manaCost": 30, "range": 8.0 },
+      "E": { "name": "Kaioken", "type": "Kaioken", "cooldown": 16.0, "manaCost": 0, "range": 0.0 },
+      "R": { "name": "Cầu kinh khi", "type": "SpiritBomb", "cooldown": 90.0, "manaCost": 100, "range": 12.0 }
+    }
+  },
+  "sontung": {
+    "id": "sontung",
+    "name": "Sơn Tùng M-TP",
+    "class": "SonTung",
+    "color": "#ec4899",
+    "radius": 0.5,
+    "height": 1.75,
+    "statsConfig": {
+      "baseHp": 550,
+      "growthHp": 75,
+      "baseMp": 300,
+      "growthMp": 45,
+      "baseAd": 55,
+      "growthAd": 3.0,
+      "baseArmor": 24,
+      "growthArmor": 2.0,
+      "baseMoveSpeed": 380,
+      "attackRange": 5.5,
+      "attackSpeed": 0.625,
+      "growthAttackSpeed": 0.025
+    },
+    "skills": {
+      "Q": { "name": "Cơn Mưa Ngang Qua", "type": "RainOfMelodies", "cooldown": 6.0, "manaCost": 50, "range": 10.0 },
+      "W": { "name": "Muộn Rồi Mà Sao Còn", "type": "HeartbeatShield", "cooldown": 18.0, "manaCost": 60, "range": 0.0 },
+      "E": { "name": "Lạc Trôi", "type": "PhantomSlide", "cooldown": 11.0, "manaCost": 50, "range": 6.5 },
+      "R": { "name": "Hãy Trao Cho Anh", "type": "GoldenConcert", "cooldown": 100.0, "manaCost": 100, "range": 0.0 }
+    }
+  },
+  "ronaldo": {
+    "id": "ronaldo",
+    "name": "Ronaldo (CR7)",
+    "class": "Ronaldo",
+    "color": "#dc2626",
+    "radius": 0.55,
+    "height": 1.85,
+    "statsConfig": {
+      "baseHp": 610,
+      "growthHp": 85,
+      "baseMp": 120,
+      "growthMp": 5,
+      "baseAd": 70,
+      "growthAd": 4.8,
+      "baseArmor": 34,
+      "growthArmor": 2.8,
+      "baseMoveSpeed": 395,
+      "attackRange": 1.5,
+      "attackSpeed": 0.69,
+      "growthAttackSpeed": 0.032
+    },
+    "skills": {
+      "Q": { "name": "Power Shot", "type": "PowerShot", "cooldown": 8.0, "manaCost": 40, "range": 14.0 },
+      "W": { "name": "Stepover", "type": "Stepover", "cooldown": 14.0, "manaCost": 30, "range": 0.0 },
+      "E": { "name": "Bicycle Kick", "type": "BicycleKick", "cooldown": 12.0, "manaCost": 50, "range": 7.0 },
+      "R": { "name": "SIUUU!", "type": "Siuuu", "cooldown": 80.0, "manaCost": 100, "range": 10.0 }
+    }
+  }
+}
